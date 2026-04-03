@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAKASA — Audit Management Portal</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f5f5f3;
+      --bg-tertiary: #eeede9;
+      --text-primary: #1a1a18;
+      --text-secondary: #5f5e5a;
+      --text-tertiary: #9a9892;
+      --border-light: rgba(0,0,0,0.10);
+      --border-mid: rgba(0,0,0,0.18);
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --green-dark: #085041;
+      --green-mid: #0F6E56;
+      --green-light: #1D9E75;
+      --green-bg: #E1F5EE;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    /* ── LOGIN ── */
+    .login-screen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 2rem;
+      background: var(--bg-tertiary);
+    }
+    .login-card {
+      background: var(--bg-primary);
+      border: 0.5px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 2.5rem 2rem;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+    }
+    .logo-block { text-align: center; margin-bottom: 2rem; }
+    .logo-hex {
+      width: 60px; height: 60px;
+      background: var(--green-mid);
+      border-radius: 14px;
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 12px;
+    }
+    .logo-hex span { color: #fff; font-size: 20px; font-weight: 600; letter-spacing: 1px; }
+    .logo-block h1 { font-size: 22px; font-weight: 600; color: var(--text-primary); }
+    .logo-block p { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; font-weight: 500; }
+    .form-group input,
+    .form-group select {
+      width: 100%; padding: 10px 12px; font-size: 14px;
+      border: 0.5px solid var(--border-mid);
+      border-radius: var(--radius-md);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .form-group input:focus,
+    .form-group select:focus {
+      border-color: var(--green-mid);
+      box-shadow: 0 0 0 3px rgba(15,110,86,0.12);
+    }
+
+    .login-btn {
+      width: 100%; padding: 11px;
+      background: var(--green-mid); color: #fff;
+      border: none; border-radius: var(--radius-md);
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      margin-top: 0.5rem;
+      transition: background 0.15s;
+    }
+    .login-btn:hover { background: var(--green-dark); }
+    .login-error { font-size: 13px; color: #A32D2D; margin-top: 8px; text-align: center; }
+    .login-hint { font-size: 11px; color: var(--text-tertiary); text-align: center; margin-top: 1rem; }
+
+    /* ── APP SHELL ── */
+    .app { display: none; min-height: 100vh; flex-direction: column; }
+    .app.active { display: flex; }
+
+    /* TOPBAR */
+    .topbar {
+      background: var(--bg-primary);
+      border-bottom: 0.5px solid var(--border-light);
+      padding: 0 1.5rem; height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .topbar-logo {
+      width: 34px; height: 34px;
+      background: var(--green-mid);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .topbar-logo span { color: #fff; font-size: 11px; font-weight: 700; }
+    .topbar-title { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+    .topbar-sub { font-size: 12px; color: var(--text-secondary); }
+    .topbar-right { display: flex; align-items: center; gap: 12px; }
+    .user-pill { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+    .user-avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: var(--green-light);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 11px; font-weight: 600;
+    }
+    .logout-btn {
+      font-size: 12px; color: var(--text-secondary);
+      border: 0.5px solid var(--border-light);
+      background: transparent; padding: 5px 12px;
+      border-radius: var(--radius-md); cursor: pointer;
+      transition: background 0.1s;
+    }
+    .logout-btn:hover { background: var(--bg-secondary); }
+
+    /* LAYOUT */
+    .main-layout { display: flex; flex: 1; overflow: hidden; }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: 220px; background: var(--bg-primary);
+      border-right: 0.5px solid var(--border-light);
+      padding: 1.5rem 0; flex-shrink: 0;
+      overflow-y: auto;
+    }
+    .sidebar-section { padding: 0 1rem; margin-bottom: 1.5rem; }
+    .sidebar-label {
+      font-size: 10px; color: var(--text-tertiary);
+      text-transform: uppercase; letter-spacing: 1px;
+      padding: 0 0.5rem; margin-bottom: 6px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px; border-radius: var(--radius-md);
+      cursor: pointer; font-size: 13px; color: var(--text-secondary);
+      margin-bottom: 2px; transition: background 0.1s, color 0.1s;
+      user-select: none;
+    }
+    .nav-item:hover { background: var(--bg-secondary); color: var(--text-primary); }
+    .nav-item.active { background: var(--green-bg); color: var(--green-mid); font-weight: 500; }
+    .nav-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* CONTENT */
+    .content { flex: 1; padding: 2rem; overflow-y: auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* PAGE HEADER */
+    .page-header { margin-bottom: 1.5rem; }
+    .page-header h2 { font-size: 20px; font-weight: 600; color: var(--text-primary); }
+    .page-header p { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+
+    /* STATS */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px; margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: var(--bg-secondary);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+    }
+    .stat-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+    .stat-val { font-size: 24px; font-weight: 600; color: var(--text-primary); }
+    .stat-badge {
+      display: inline-block; font-size: 11px;
+      padding: 2px 8px; border-radius: 20px; margin-top: 4px;
+    }
+    .badge-success { background: #E1F5EE; color: #085041; }
+    .badge-warn    { background: #FAEEDA; color: #854F0B; }
+    .badge-danger  { background: #FCEBEB; color: #A32D2D; }
+    .badge-info    { background: #E6F1FB; color: #185FA5; }
+
+    /* CARDS */
+    .card {
+      background: var(--bg-primary);
+      border: 0.5px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 1rem; }
+
+    /* UPLOAD */
+    .upload-zone {
+      border: 1.5px dashed var(--border-mid);
+      border-radius: var(--radius-lg);
+      padding: 2.5rem 2rem; text-align: center;
+      cursor: pointer; transition: border-color 0.2s, background 0.2s;
+    }
+    .upload-zone:hover, .upload-zone.drag {
+      border-color: var(--green-mid); background: var(--green-bg);
+    }
+    .upload-icon {
+      width: 48px; height: 48px; margin: 0 auto 12px;
+      background: var(--green-bg); border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .upload-icon svg { width: 22px; height: 22px; stroke: var(--green-mid); fill: none; }
+    .upload-zone p { font-size: 13px; color: var(--text-secondary); }
+    .upload-zone strong { font-size: 14px; color: var(--text-primary); font-weight: 600; display: block; margin-bottom: 4px; }
+    .upload-zone input[type=file] { display: none; }
+    .upload-result { display: none; margin-top: 1rem; }
+    .upload-success-box {
+      background: var(--green-bg); border-radius: var(--radius-md);
+      padding: 1rem; margin-top: 1rem;
+    }
+    .upload-success-box p { font-size: 13px; color: var(--green-dark); }
+    .upload-success-box small { font-size: 12px; color: var(--green-mid); }
+
+    /* TABLE */
+    .table-wrap { overflow-x: auto; margin-top: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left; padding: 9px 12px;
+      font-weight: 600; font-size: 12px;
+      color: var(--text-secondary);
+      border-bottom: 0.5px solid var(--border-light);
+      background: var(--bg-secondary);
+    }
+    td { padding: 10px 12px; border-bottom: 0.5px solid var(--border-light); color: var(--text-primary); }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: var(--bg-secondary); }
+
+    /* FORMS */
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .form-row.full { grid-template-columns: 1fr; }
+    .field label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; font-weight: 500; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 8px 10px; font-size: 13px;
+      border: 0.5px solid var(--border-mid);
+      border-radius: var(--radius-md);
+      background: var(--bg-primary); color: var(--text-primary); outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: var(--green-mid);
+      box-shadow: 0 0 0 2px rgba(15,110,86,0.10);
+    }
+    .field textarea { resize: vertical; min-height: 72px; }
+
+    .submit-btn {
+      background: var(--green-mid); color: #fff;
+      border: none; border-radius: var(--radius-md);
+      padding: 10px 22px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .submit-btn:hover { background: var(--green-dark); }
+    .success-msg { display: none; font-size: 13px; color: var(--green-mid); margin-top: 10px; font-weight: 500; }
+
+    /* PROGRESS */
+    .status-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .progress-bar { height: 6px; background: var(--bg-secondary); border-radius: 99px; overflow: hidden; flex: 1; margin: 0 14px; }
+    .progress-fill { height: 100%; border-radius: 99px; transition: width 0.6s ease; }
+
+    /* DOWNLOAD BUTTON */
+    .dl-btn {
+      font-size: 12px; padding: 4px 12px;
+      background: var(--green-bg); color: var(--green-mid);
+      border: none; border-radius: 6px; cursor: pointer; font-weight: 500;
+      transition: background 0.1s;
+    }
+    .dl-btn:hover { background: #9FE1CB; }
+
+    /* RESPONSIVE */
+    @media (max-width: 700px) {
+      .sidebar { display: none; }
+      .form-row { grid-template-columns: 1fr; }
+      .content { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════ LOGIN ══════════════ -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <div class="logo-block">
+      <div class="logo-hex"><span>CK</span></div>
+      <h1>CAKASA</h1>
+      <p>Audit Management Portal</p>
+    </div>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="loginUser" placeholder="Enter your username" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="Enter your password" />
+    </div>
+    <div class="form-group">
+      <label>Department</label>
+      <select id="loginDept">
+        <option value="">Select department</option>
+        <option value="admin">Administration</option>
+        <option value="qc">Quality Control</option>
+        <option value="store">Store</option>
+        <option value="equipment">Equipment</option>
+        <option value="logistics">Logistics</option>
+      </select>
+    </div>
+    <button class="login-btn" onclick="doLogin()">Sign In</button>
+    <p class="login-error" id="loginError"></p>
+    <p class="login-hint">Demo credentials: any username &nbsp;·&nbsp; password: <strong>cakasa2024</strong></p>
+  </div>
+</div>
+
+<!-- ══════════════ APP SHELL ══════════════ -->
+<div class="app" id="appShell">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-logo"><span>CK</span></div>
+      <div>
+        <div class="topbar-title">CAKASA</div>
+        <div class="topbar-sub">Audit Management System</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="user-pill">
+        <div class="user-avatar" id="userAvatar">AU</div>
+        <span id="userName">Auditor</span>
+      </div>
+      <button class="logout-btn" onclick="doLogout()">Sign out</button>
+    </div>
+  </div>
+
+  <div class="main-layout">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-label">Overview</div>
+        <div class="nav-item active" onclick="navigate('dashboard', this)">
+          <div class="nav-dot" style="background:#0F6E56"></div> Dashboard
+        </div>
+        <div class="nav-item" onclick="navigate('upload', this)">
+          <div class="nav-dot" style="background:#185FA5"></div> Upload Data
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Departments</div>
+        <div class="nav-item" onclick="navigate('qc', this)">
+          <div class="nav-dot" style="background:#639922"></div> Quality Control
+        </div>
+        <div class="nav-item" onclick="navigate('store', this)">
+          <div class="nav-dot" style="background:#BA7517"></div> Store
+        </div>
+        <div class="nav-item" onclick="navigate('equipment', this)">
+          <div class="nav-dot" style="background:#993C1D"></div> Equipment Checkup
+        </div>
+        <div class="nav-item" onclick="navigate('logistics', this)">
+          <div class="nav-dot" style="background:#534AB7"></div> Logistics
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Reports</div>
+        <div class="nav-item" onclick="navigate('reports', this)">
+          <div class="nav-dot" style="background:#993556"></div> Audit Reports
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="content">
+
+      <!-- ── DASHBOARD ── -->
+      <div class="page active" id="page-dashboard">
+        <div class="page-header">
+          <h2>Audit Overview</h2>
+          <p>Summary of all department audit activities — <span id="todayDate"></span></p>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-label">Total Audits</div>
+            <div class="stat-val">142</div>
+            <span class="stat-badge badge-info">This month</span>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Passed</div>
+            <div class="stat-val">118</div>
+            <span class="stat-badge badge-success">83%</span>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Pending</div>
+            <div class="stat-val">14</div>
+            <span class="stat-badge badge-warn">Review</span>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Failed</div>
+            <div class="stat-val">10</div>
+            <span class="stat-badge badge-danger">Action needed</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Department completion status</div>
+          <div id="deptStatus"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Recent audit entries</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Department</th><th>Auditor</th><th>Date</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>#A-0142</td><td>Logistics</td><td>J. Bello</td><td>Apr 2, 2026</td><td><span class="stat-badge badge-success">Passed</span></td></tr>
+                <tr><td>#A-0141</td><td>Quality Control</td><td>M. Okafor</td><td>Apr 2, 2026</td><td><span class="stat-badge badge-warn">Pending</span></td></tr>
+                <tr><td>#A-0140</td><td>Store</td><td>F. Amadi</td><td>Apr 1, 2026</td><td><span class="stat-badge badge-success">Passed</span></td></tr>
+                <tr><td>#A-0139</td><td>Equipment</td><td>C. Nwosu</td><td>Apr 1, 2026</td><td><span class="stat-badge badge-danger">Failed</span></td></tr>
+                <tr><td>#A-0138</td><td>Quality Control</td><td>T. Eze</td><td>Mar 31, 2026</td><td><span class="stat-badge badge-success">Passed</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── UPLOAD DATA ── -->
+      <div class="page" id="page-upload">
+        <div class="page-header">
+          <h2>Upload Audit Data</h2>
+          <p>Upload Excel (.xlsx / .xls) or CSV files for any department. Data will be parsed and previewed.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Select department &amp; upload file</div>
+          <div class="form-row" style="margin-bottom:1rem">
+            <div class="field">
+              <label>Target Department</label>
+              <select id="uploadDept">
+                <option value="qc">Quality Control</option>
+                <option value="store">Store</option>
+                <option value="equipment">Equipment Checkup</option>
+                <option value="logistics">Logistics</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Audit Period</label>
+              <input type="month" id="uploadPeriod" />
+            </div>
+          </div>
+          <div class="upload-zone" id="dropZone"
+            onclick="document.getElementById('fileInput').click()"
+            ondragover="event.preventDefault();this.classList.add('drag')"
+            ondragleave="this.classList.remove('drag')"
+            ondrop="handleDrop(event)">
+            <div class="upload-icon">
+              <svg viewBox="0 0 24 24" stroke-width="1.5">
+                <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <strong>Drop Excel file here or click to browse</strong>
+            <p>Supports .xlsx, .xls and .csv — up to 10 MB</p>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFileSelect(this)" />
+          </div>
+          <div class="upload-result" id="uploadResult">
+            <div class="upload-success-box">
+              <p id="uploadFileName" style="font-weight:600;"></p>
+              <small id="uploadMeta"></small>
+            </div>
+            <div class="table-wrap" style="margin-top:1rem;" id="previewTableWrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── QUALITY CONTROL ── -->
+      <div class="page" id="page-qc">
+        <div class="page-header">
+          <h2>Quality Control Audit</h2>
+          <p>Inspect and log quality control findings across production and processes.</p>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card"><div class="stat-label">Checks this month</div><div class="stat-val">38</div><span class="stat-badge badge-success">On track</span></div>
+          <div class="stat-card"><div class="stat-label">Non-conformances</div><div class="stat-val">5</div><span class="stat-badge badge-warn">Open</span></div>
+          <div class="stat-card"><div class="stat-label">Avg. Score</div><div class="stat-val">91%</div><span class="stat-badge badge-success">Good</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">New QC audit entry</div>
+          <div class="form-row">
+            <div class="field"><label>Auditor Name</label><input type="text" placeholder="Full name" /></div>
+            <div class="field"><label>Date</label><input type="date" /></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>Product / Process</label><input type="text" placeholder="e.g. Batch #204 inspection" /></div>
+            <div class="field"><label>Score (%)</label><input type="number" min="0" max="100" placeholder="85" /></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>Status</label>
+              <select><option>Passed</option><option>Pending</option><option>Failed</option></select>
+            </div>
+            <div class="field"><label>Inspector ID</label><input type="text" placeholder="EMP-001" /></div>
+          </div>
+          <div class="form-row full">
+            <div class="field"><label>Findings / Notes</label><textarea placeholder="Describe quality findings, deviations, or observations..."></textarea></div>
+          </div>
+          <button class="submit-btn" onclick="submitForm('qcMsg')">Submit Entry</button>
+          <p class="success-msg" id="qcMsg">&#10003; Entry saved successfully.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent QC records</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Batch / Process</th><th>Auditor</th><th>Score</th><th>Date</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>Batch #207</td><td>M. Okafor</td><td>94%</td><td>Apr 2</td><td><span class="stat-badge badge-success">Passed</span></td></tr>
+                <tr><td>Line 3 Check</td><td>T. Eze</td><td>78%</td><td>Apr 1</td><td><span class="stat-badge badge-warn">Pending</span></td></tr>
+                <tr><td>Batch #206</td><td>A. Dike</td><td>96%</td><td>Mar 31</td><td><span class="stat-badge badge-success">Passed</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── STORE ── -->
+      <div class="page" id="page-store">
+        <div class="page-header">
+          <h2>Store Audit</h2>
+          <p>Inventory counts, stock reconciliation, and store compliance checks.</p>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card"><div class="stat-label">Stock items audited</div><div class="stat-val">614</div><span class="stat-badge badge-info">Apr 2026</span></div>
+          <div class="stat-card"><div class="stat-label">Discrepancies</div><div class="stat-val">7</div><span class="stat-badge badge-warn">Flagged</span></div>
+          <div class="stat-card"><div class="stat-label">Compliance</div><div class="stat-val">96%</div><span class="stat-badge badge-success">Good</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">New store audit entry</div>
+          <div class="form-row">
+            <div class="field"><label>Auditor Name</label><input type="text" placeholder="Full name" /></div>
+            <div class="field"><label>Date</label><input type="date" /></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>Item / Category</label><input type="text" placeholder="e.g. Raw materials — Cement" /></div>
+            <div class="field"><label>Expected Qty</label><input type="number" placeholder="500" /></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>Actual Qty</label><input type="number" placeholder="497" /></div>
+            <div class="field"><label>Status</label>
+              <select><option>Matched</option><option>Discrepancy</option><option>Missing</option></select>
+            </div>
+          </div>
+          <div class="form-row full">
+            <div class="field"><label>Remarks</label><textarea placeholder="Describe any discrepancies or observations..."></textarea></div>
+          </div>
+          <button class="submit-btn" onclick="submitForm('storeMsg')">Submit Entry</button>
+          <p class="success-msg" id="storeMsg">&#10003; Entry saved successfully.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent store records</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Item</th><th>Expected</th><th>Actual</th><th>Auditor</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>Cement bags</td><td>500</td><td>498</td><td>F. Amadi</td><td><span class="stat-badge badge-warn">Discrepancy</span></td></tr>
+                <tr><td>Steel rods</td><td>200</td><td>200</td><td>F. Amadi</td><td><span class="stat-badge badge-success">Matched</span></td></tr>
+                <tr><td>Fuel cans</td><td>80</td><td>80</td><td>K. Duru</td><td><span class="stat-badge badge-success">Matched</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── EQUIPMENT CHECKUP ── -->
+      <div class="page" id="page-equipment">
+        <div class="page-header">
+          <h2>Equipment Checkup</h2>
+          <p>Log equipment inspections, maintenance status, and downtime records.</p>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card"><div class="stat-label">Equipment checked</div><div class="stat-val">29</div><span class="stat-badge badge-info">This week</span></div>
+          <div class="stat-card"><div class="stat-label">Due for service</div><div class="stat-val">4</div><span class="stat-badge badge-warn">Upcoming</span></div>
+          <div class="stat-card"><div class="stat-label">Faulty / Grounded</div><div class="stat-val">2</div><span class="stat-badge badge-danger">Action needed</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">New equipment checkup entry</div>
+          <div class="form-row">
+            <div class="field"><label>Equipment Name</label><input type="text" placeholder="e.g. Forklift #3" /></div>
+            <div class="field"><label>Equipment ID</label><input type="text" placeholder="EQP-023" /></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>Inspector</label><input type="text" placeholder="Full name" /></div>
+            <div class="field"><label>Inspection Date</label><input type="date" /></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>Hours on Meter</label><input type="number" placeholder="1240" /></div>
+            <div class="field"><label>Condition</label>
+              <select><option>Good</option><option>Needs Service</option><option>Faulty</option><option>Grounded</option></select>
+            </div>
+          </div>
+          <div class="form-row full">
+            <div class="field"><label>Findings / Action Required</label><textarea placeholder="Describe condition findings, parts to replace, or recommended actions..."></textarea></div>
+          </div>
+          <button class="submit-btn" onclick="submitForm('eqpMsg')">Submit Entry</button>
+          <p class="success-msg" id="eqpMsg">&#10003; Entry saved successfully.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent equipment records</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Equipment</th><th>ID</th><th>Inspector</th><th>Date</th><th>Condition</th></tr></thead>
+              <tbody>
+                <tr><td>Generator A</td><td>EQP-001</td><td>C. Nwosu</td><td>Apr 1</td><td><span class="stat-badge badge-danger">Faulty</span></td></tr>
+                <tr><td>Forklift #2</td><td>EQP-008</td><td>O. James</td><td>Apr 1</td><td><span class="stat-badge badge-success">Good</span></td></tr>
+                <tr><td>Mixer #1</td><td>EQP-015</td><td>C. Nwosu</td><td>Mar 31</td><td><span class="stat-badge badge-warn">Needs Service</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── LOGISTICS ── -->
+      <div class="page" id="page-logistics">
+        <div class="page-header">
+          <h2>Logistics Audit</h2>
+          <p>Track deliveries, dispatch records, vehicle compliance, and supply chain audits.</p>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card"><div class="stat-label">Dispatches audited</div><div class="stat-val">51</div><span class="stat-badge badge-info">This month</span></div>
+          <div class="stat-card"><div class="stat-label">On-time delivery</div><div class="stat-val">88%</div><span class="stat-badge badge-success">Good</span></div>
+          <div class="stat-card"><div class="stat-label">Incidents flagged</div><div class="stat-val">3</div><span class="stat-badge badge-warn">Review</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">New logistics audit entry</div>
+          <div class="form-row">
+            <div class="field"><label>Driver / Operator</label><input type="text" placeholder="Full name" /></div>
+            <div class="field"><label>Vehicle / Route ID</label><input type="text" placeholder="VEH-007 / Port-PH Route" /></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>Dispatch Date</label><input type="date" /></div>
+            <div class="field"><label>Delivery Date</label><input type="date" /></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>Cargo Description</label><input type="text" placeholder="e.g. 20 drums, industrial oil" /></div>
+            <div class="field"><label>Status</label>
+              <select><option>Delivered</option><option>In Transit</option><option>Delayed</option><option>Incident</option></select>
+            </div>
+          </div>
+          <div class="form-row full">
+            <div class="field"><label>Remarks</label><textarea placeholder="Any delivery issues, incidents, or observations..."></textarea></div>
+          </div>
+          <button class="submit-btn" onclick="submitForm('logMsg')">Submit Entry</button>
+          <p class="success-msg" id="logMsg">&#10003; Entry saved successfully.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent logistics records</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Driver</th><th>Vehicle</th><th>Cargo</th><th>Dispatch</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>J. Bello</td><td>VEH-003</td><td>Fuel drums x12</td><td>Apr 2</td><td><span class="stat-badge badge-success">Delivered</span></td></tr>
+                <tr><td>P. Ejike</td><td>VEH-007</td><td>Cement bags x80</td><td>Apr 1</td><td><span class="stat-badge badge-warn">Delayed</span></td></tr>
+                <tr><td>R. Okeke</td><td>VEH-011</td><td>Steel rods x30</td><td>Mar 31</td><td><span class="stat-badge badge-success">Delivered</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── REPORTS ── -->
+      <div class="page" id="page-reports">
+        <div class="page-header">
+          <h2>Audit Reports</h2>
+          <p>Review and download consolidated audit reports by department and period.</p>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card"><div class="stat-label">Reports generated</div><div class="stat-val">24</div><span class="stat-badge badge-info">2026</span></div>
+          <div class="stat-card"><div class="stat-label">Open findings</div><div class="stat-val">18</div><span class="stat-badge badge-warn">In review</span></div>
+          <div class="stat-card"><div class="stat-label">Closed findings</div><div class="stat-val">93</div><span class="stat-badge badge-success">Resolved</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Available reports</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Report Title</th><th>Department</th><th>Period</th><th>Generated By</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td>Monthly QC Summary</td><td>Quality Control</td><td>Mar 2026</td><td>M. Okafor</td><td><button class="dl-btn" onclick="alert('Connect to a backend to enable downloads.')">Download</button></td></tr>
+                <tr><td>Q1 Store Inventory</td><td>Store</td><td>Q1 2026</td><td>F. Amadi</td><td><button class="dl-btn" onclick="alert('Connect to a backend to enable downloads.')">Download</button></td></tr>
+                <tr><td>Equipment Health Report</td><td>Equipment</td><td>Mar 2026</td><td>C. Nwosu</td><td><button class="dl-btn" onclick="alert('Connect to a backend to enable downloads.')">Download</button></td></tr>
+                <tr><td>Logistics KPI Report</td><td>Logistics</td><td>Mar 2026</td><td>J. Bello</td><td><button class="dl-btn" onclick="alert('Connect to a backend to enable downloads.')">Download</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main-layout -->
+</div><!-- /app -->
+
+<script>
+  /* ── DATE ── */
+  document.getElementById('todayDate').textContent =
+    new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+
+  /* ── DEPT PROGRESS BARS ── */
+  const depts = [
+    {name:'Quality Control',   color:'#639922', pct:87},
+    {name:'Store',             color:'#BA7517', pct:95},
+    {name:'Equipment Checkup', color:'#993C1D', pct:72},
+    {name:'Logistics',         color:'#534AB7', pct:88},
+  ];
+  const container = document.getElementById('deptStatus');
+  depts.forEach(d => {
+    const row = document.createElement('div');
+    row.className = 'status-row';
+    row.innerHTML = `
+      <span style="font-size:13px;width:160px;color:#5f5e5a;">${d.name}</span>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${d.pct}%;background:${d.color}"></div>
+      </div>
+      <span style="font-size:13px;font-weight:600;width:36px;text-align:right;">${d.pct}%</span>`;
+    container.appendChild(row);
+  });
+
+  /* ── LOGIN ── */
+  function doLogin() {
+    const u = document.getElementById('loginUser').value.trim();
+    const p = document.getElementById('loginPass').value;
+    const d = document.getElementById('loginDept').value;
+    const err = document.getElementById('loginError');
+    if (!u || !p || !d) { err.textContent = 'Please fill in all fields.'; return; }
+    if (p !== 'cakasa2024') { err.textContent = 'Incorrect password. Hint: cakasa2024'; return; }
+    err.textContent = '';
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('appShell').classList.add('active');
+    const initials = u.split(' ').map(x => x[0]).join('').toUpperCase().slice(0, 2) || 'AU';
+    document.getElementById('userAvatar').textContent = initials;
+    document.getElementById('userName').textContent = u;
+    document.getElementById('uploadPeriod').value = new Date().toISOString().slice(0, 7);
+  }
+
+  function doLogout() {
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('appShell').classList.remove('active');
+    ['loginUser','loginPass'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('loginDept').value = '';
+  }
+
+  document.getElementById('loginPass').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+
+  /* ── NAVIGATION ── */
+  function navigate(page, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + page).classList.add('active');
+    el.classList.add('active');
+  }
+
+  /* ── FORM SUBMIT ── */
+  function submitForm(msgId) {
+    const el = document.getElementById(msgId);
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 3000);
+  }
+
+  /* ── FILE UPLOAD ── */
+  function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('dropZone').classList.remove('drag');
+    const file = e.dataTransfer.files[0];
+    if (file) processFile(file);
+  }
+
+  function handleFileSelect(input) {
+    if (input.files[0]) processFile(input.files[0]);
+  }
+
+  function processFile(file) {
+    const result   = document.getElementById('uploadResult');
+    const fname    = document.getElementById('uploadFileName');
+    const fmeta    = document.getElementById('uploadMeta');
+    const preview  = document.getElementById('previewTableWrap');
+    const deptVal  = document.getElementById('uploadDept').value.toUpperCase();
+
+    fname.textContent = file.name + ' — uploaded successfully';
+    fmeta.textContent = 'Size: ' + (file.size / 1024).toFixed(1) + ' KB  ·  Department: ' + deptVal;
+    result.style.display = 'block';
+    preview.innerHTML = '<p style="font-size:13px;color:#5f5e5a;">Parsing file…</p>';
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const wb   = XLSX.read(e.target.result, {type:'array'});
+        const ws   = wb.Sheets[wb.SheetNames[0]];
+        const data = XLSX.utils.sheet_to_json(ws, {header:1});
+
+        if (!data.length) {
+          preview.innerHTML = '<p style="font-size:13px;color:#5f5e5a;">No data found in file.</p>';
+          return;
+        }
+
+        const headers = data[0];
+        const rows    = data.slice(1, 9);
+        let html = '<p style="font-size:12px;color:#5f5e5a;margin-bottom:8px;">Preview: first ' + rows.length + ' row(s) of ' + (data.length - 1) + ' total</p>';
+        html += '<div style="overflow-x:auto;"><table><thead><tr>';
+        headers.forEach(h => { html += '<th>' + (h != null ? h : '') + '</th>'; });
+        html += '</tr></thead><tbody>';
+        rows.forEach(row => {
+          html += '<tr>';
+          headers.forEach((_, i) => { html += '<td>' + (row[i] != null ? row[i] : '') + '</td>'; });
+          html += '</tr>';
+        });
+        html += '</tbody></table></div>';
+        preview.innerHTML = html;
+      } catch (err) {
+        preview.innerHTML = '<p style="font-size:13px;color:#A32D2D;">Could not parse file. Please ensure it is a valid Excel or CSV file.</p>';
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+</script>
+
+</body>
+</html>
